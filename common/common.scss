@@ -28,28 +28,22 @@ div.star-wars-intro {
 
 div.logoContainer {
     position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    height: 100%;
     top: 0;
-    bottom: 0;
     left: 0;
-    right: 0;
     width: 100%;
-    display:none;
-    -webkit-transform: translateX(-50%);
-    -moz-transform: translateX(-50%);
-    -ms-transform: translateX(-50%);
-    transform: translateX(-50%);
+    height: 100%;
+    display: none;
+    transform-origin: 50% 50%;
 }
 
-div.logoContainer img.logo  {    
+// Centred, so it recedes into the middle of the screen as in the film
+div.logoContainer img.logo {
     position: absolute;
-    top: 150px;
-    width: 100%;
+    top: 50%;
+    left: 50%;
+    width: min(94vw, 150vh);
     height: auto;
-    margin: 0 auto;   
+    transform: translate(-50%, -50%);
 }
 
 div.wormhole  {
@@ -77,43 +71,60 @@ div.wormhole  {
 }
 
 
+// The crawl. The text sits on a plane hinged at the bottom of the screen and
+// tilted away from the viewer, so it rises, shrinks and fades into the
+// distance like the 1977 crawl.
 div.parallax {
     position: absolute;
-    width: 80%;
-    height:90%;
-    margin: 0 auto;
+    top: 0;
     left: 0;
-    right: 0;
-    /*top: 0;*/    
-    bottom: 0;
-    font-family: Century Gothic, CenturyGothic, AppleGothic, sans-serif;
-    transform: perspective(100vh) rotateX(50deg);
-    transform-origin: 50% 50%;
+    width: 100%;
+    height: 100%;
     overflow: hidden;
-    /*max-height: 700px;*/
-    max-width: 700px;
-    font-size: 150%;
-    line-height: 150%;
-    text-align: justify;
-    -ms-overflow-style: none;
-    color: #FFE81F; 
-    /*background: #333;*/
-    font-size: calc(14px + (26 - 14) * ((100vw - 300px) / (1600 - 300)));
-    line-height: calc(1.3em + (1.5 - 1.2) * ((100vw - 300px)/(1600 - 300)));
+    perspective: 70vh;
+    perspective-origin: 50% 50%;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 22%, #000 55%);
+    mask-image: linear-gradient(to bottom, transparent 22%, #000 55%);
 }
 
-div.parallax * {
+// Hinged at the bottom of the screen; lines are clipped until they rise into it
+div.parallax .crawl-plane {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: min(88vw, 760px);
+    height: 400vh;
+    overflow: hidden;
+    transform-origin: 50% 100%;
+    transform: translateX(-50%) rotateX(60deg);
+}
+
+div.parallax .crawl-text {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
     color: #FFE81F;
-}
+    font-family: "Franklin Gothic Medium", "Arial Narrow", Century Gothic, CenturyGothic, AppleGothic, sans-serif;
+    font-weight: bold;
+    font-size: clamp(17px, 4.6vw, 36px);
+    line-height: 1.45;
+    text-align: justify;
+    will-change: transform;
 
-div.parallax div.scrollpad{
-    height: 700px;
-}
+    * {
+        color: #FFE81F;
+    }
 
-div.parallax::-webkit-scrollbar {
-    display: none;
-    width: 12px; /*for vertical scrollbars */
-    height: 12px; /*for horizontal scrollbars */
+    h1, h2, h3 {
+        text-align: center;
+        text-transform: uppercase;
+        font-size: 1.15em;
+    }
+
+    a {
+        text-decoration: none;
+    }
 }
 
 .static-faq div.contents > div > div{

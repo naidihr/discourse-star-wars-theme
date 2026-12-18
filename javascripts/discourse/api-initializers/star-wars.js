@@ -14,7 +14,24 @@ import { apiInitializer } from "discourse/lib/api";
 
 const STATIC_CONTENT = '[itemprop="mainContentOfPage"]';
 const CRAWL_PAGES = ["body.static-faq", "body.static-guidelines"];
-const CRAWL_SPEED = 69; // pixels per second (the original 5500px over 80s)
+// Timings, in milliseconds from the start of the sequence
+const INTRO_FADE_OUT = 4400; // "A long time ago..." starts fading
+const LOGO_AT = 5500; // logo appears on the opening chord
+const CRAWL_AT = 8500; // text starts rising while the logo is still receding
+
+// The music's opening chord is 8.8s into the track. Starting the track this
+// far in lands the chord on the logo.
+const MUSIC_OFFSET = 8.8 - LOGO_AT / 1000;
+
+// Crawl speed along the tilted text plane, as a fraction of screen height per
+// second. Long pages speed up so the crawl ends before the music does.
+const CRAWL_SPEED = 0.07;
+const CRAWL_MAX_SECONDS = 76;
+
+// Tilt of the text plane, and how far down the screen (as a fraction of its
+// height) the last line has faded out when the jump to hyperspace begins
+const CRAWL_TILT = 60;
+const CRAWL_END_AT = 0.36;
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -98,7 +115,7 @@ function startSound(saber, music, container, startedAt) {
     const events = ["click", "touchend", "pointerup", "keydown"];
     const unlock = () => {
       cleanup();
-      const elapsed = (performance.now() - startedAt) / 1000;
+      const elapsed = MUSIC_OFFSET + (performance.now() - startedAt) / 1000;
       if (!music.duration || elapsed < music.duration) {
         try {
           music.currentTime = elapsed;
@@ -118,9 +135,6 @@ function startSound(saber, music, container, startedAt) {
     stopSoundListeners = cleanup;
   });
 }
-
-// jQuery's default "swing" easing, so the crawl feels the same as before.
-const swing = (p) => 0.5 - Math.cos(p * Math.PI) / 2;
 
 function setCursor(value) {
   document.documentElement.style.cursor = value;
@@ -462,21 +476,23 @@ function openingCrawl(content) {
   intro.className = "star-wars-intro";
   intro.textContent = "A long time ago in a galaxy far, far away...";
   const saber = audioTag([[uploads.powerOn, "audio/mpeg"]]);
+  const fromChord = (src) => src && `${src}#t=${MUSIC_OFFSET.toFixed(2)}`;
   const music = audioTag([
-    [uploads.Star_Wars_original_opening_crawl_1977_ogg, "audio/ogg"],
-    [uploads.Star_Wars_original_opening_crawl_1977_mp3, "audio/mpeg"],
+    [fromChord(uploads.Star_Wars_original_opening_crawl_1977_ogg), "audio/ogg"],
+    [fromChord(uploads.Star_Wars_original_opening_crawl_1977_mp3), "audio/mpeg"],
   ]);
   intro.append(saber, music);
 
-  // The crawl itself: a copy of the FAQ text between two spacer blocks
+  // The crawl: a copy of the page text on a plane tilted away from the viewer
   const crawl = document.createElement("div");
   crawl.className = "parallax";
-  const padTop = document.createElement("div");
-  padTop.className = "scrollpad";
-  const padBottom = padTop.cloneNode();
+  const plane = document.createElement("div");
+  plane.className = "crawl-plane";
   const text = document.createElement("div");
+  text.className = "crawl-text";
   text.innerHTML = content.innerHTML;
-  crawl.append(padTop, text, padBottom);
+  plane.appendChild(text);
+  crawl.appendChild(plane);
 
   if (container) {
     container.style.display = "none";
@@ -488,53 +504,64 @@ function openingCrawl(content) {
   starwars.style.display = "block";
   startSound(saber, music, starwars, performance.now());
 
-  const padHeight = `${canvas.clientHeight || window.innerHeight}px`;
-  padTop.style.height = padHeight;
-  padBottom.style.height = padHeight;
-
-  // Intro fades in, holds for 7s, fades out
+  // Intro fades in, holds, then fades out
   requestAnimationFrame(() => intro.classList.add("visible"));
-  later(() => intro.classList.remove("visible"), 7600);
-  later(() => (intro.style.visibility = "hidden"), 8200);
+  later(() => intro.classList.remove("visible"), INTRO_FADE_OUT);
+  later(() => (intro.style.visibility = "hidden"), INTRO_FADE_OUT + 600);
 
-  // Logo appears at 9s and shrinks away
+  // Logo appears on the opening chord and shrinks away
   later(() => {
     logoContainer.style.display = "block";
     logoContainer.classList.add("shrink");
-  }, 9000);
+  }, LOGO_AT);
 
   // Lightsaber cursor
   later(() => setCursor(`url(${uploads.greenLightsaber}), auto`), 1000);
 
-  // Crawl starts scrolling at 4s
+  // The crawl rises from the bottom as the logo recedes, at a steady speed
+  plane.style.transform = `translateX(-50%) rotateX(${CRAWL_TILT}deg)`;
   later(() => {
-    const distance = crawl.scrollHeight - crawl.clientHeight;
-    const duration = Math.max(20000, (distance / CRAWL_SPEED) * 1000);
-    const startTime = performance.now();
+    // How far up the plane a line travels before it has faded out
+    const h = crawl.clientHeight;
+    const d = parseFloat(getComputedStyle(crawl).perspective) || h * 0.7;
+    const tilt = (CRAWL_TILT * Math.PI) / 180;
+    const y = h * CRAWL_END_AT - h / 2;
+    const fadeDistance =
+      (d * (h - h * CRAWL_END_AT)) / (y * Math.sin(tilt) + d * Math.cos(tilt));
+
+    const total = text.offsetHeight + fadeDistance;
+    const speed = Math.max(h * CRAWL_SPEED, total / CRAWL_MAX_SECONDS);
+
+    let offset = 0;
+    let last = performance.now();
 
     const step = (now) => {
-      const p = Math.min(1, (now - startTime) / duration);
-      crawl.scrollTop = distance * swing(p);
-      if (p < 1) {
+      offset = Math.min(total, offset + (speed * (now - last)) / 1000);
+      last = now;
+      text.style.transform = `translateY(${-offset}px)`;
+
+      if (offset < total) {
         crawlFrame = requestAnimationFrame(step);
-      } else {
-        crawlFrame = null;
-        setHyperspace(true);
-        later(() => {
-          setHyperspace(false);
-          crawl.style.display = "none";
-          document.body.classList.remove("star-wars-crawling");
-          showStaticPage(content);
-          setCursor("auto");
-          if (stopSoundListeners) {
-            stopSoundListeners(); // the music is over, so drop the sound prompt
-          }
-          showReplayButton(content);
-        }, 6000);
+        return;
       }
+
+      // The last line has faded into the distance: jump to hyperspace
+      crawlFrame = null;
+      setHyperspace(true);
+      later(() => (crawl.style.display = "none"), 1500);
+      later(() => {
+        setHyperspace(false);
+        document.body.classList.remove("star-wars-crawling");
+        showStaticPage(content);
+        setCursor("auto");
+        if (stopSoundListeners) {
+          stopSoundListeners(); // the music is over, so drop the sound prompt
+        }
+        showReplayButton(content);
+      }, 6000);
     };
     crawlFrame = requestAnimationFrame(step);
-  }, 4000);
+  }, CRAWL_AT);
 }
 
 function lightsaberHeading(heading, title) {
