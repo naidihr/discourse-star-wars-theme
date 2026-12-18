@@ -636,12 +636,21 @@ function setSaber(saber, lit, withSound) {
   }
 }
 
+// Sabers waiting to ignite, or switched off by the visitor, are left alone
+function needsIgniting(saber) {
+  return (
+    saber.isConnected &&
+    !saber.classList.contains("lit") &&
+    !saber.dataset.queued &&
+    !saber.dataset.userSet
+  );
+}
+
 function igniteUnlit(startDelay = 0) {
-  sabers
-    .filter((s) => s.isConnected && !s.classList.contains("lit"))
-    .forEach((saber, i) =>
-      later(() => setSaber(saber, true, true), startDelay + i * 450)
-    );
+  sabers.filter(needsIgniting).forEach((saber, i) => {
+    saber.dataset.queued = "true";
+    later(() => setSaber(saber, true, true), startDelay + i * 450);
+  });
 }
 
 function showIgniteButton() {
@@ -707,6 +716,7 @@ function lightsaberHeading(heading, title) {
   saber.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();
+    saber.dataset.userSet = "true";
     setSaber(saber, !saber.classList.contains("lit"), true);
   });
   heading.appendChild(saber);
@@ -738,6 +748,13 @@ function aboutPage() {
   whenEach("body.about-page section.--custom-group > h3", (h) =>
     lightsaberHeading(h)
   );
+  // Discourse can redraw a heading while the sabers ignite; light any
+  // replacement saber too
+  whenEach("body.about-page button.lightsaber:not(.lit)", (saber) => {
+    if (saberSound === "allowed" && needsIgniting(saber)) {
+      igniteUnlit();
+    }
+  });
 }
 
 // Plays a one-off transition overlay. Any overlay left over from an earlier
