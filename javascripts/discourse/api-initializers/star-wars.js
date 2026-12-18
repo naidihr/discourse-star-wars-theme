@@ -55,10 +55,17 @@ function clearTimers() {
   }
 }
 
+// Counts page changes, so work queued for one page never runs on the next.
+let pageVisit = 0;
+
 // Wait (briefly) for Ember to render an element before decorating it.
 function whenPresent(selector, callback, timeout = 3000) {
   const start = performance.now();
+  const visit = pageVisit;
   const check = () => {
+    if (visit !== pageVisit) {
+      return;
+    }
     const el = document.querySelector(selector);
     if (el) {
       callback(el);
@@ -102,10 +109,30 @@ function audioTag(sources) {
 // start the music on the first tap, jumping to where the crawl has got to.
 let stopSoundListeners = null;
 
+// Every sound a crawl starts, so all of it can be stopped when the visitor
+// leaves or replays, even if the element is no longer on the page.
+let crawlAudio = [];
+let crawlId = 0;
+
+function stopCrawlAudio() {
+  crawlId++;
+  crawlAudio.forEach((audio) => {
+    audio.muted = true;
+    audio.pause();
+  });
+  crawlAudio = [];
+}
+
 function startSound(saber, music, container, startedAt) {
+  const id = crawlId;
+  crawlAudio.push(saber, music);
   saber.play().catch(() => {});
 
   music.play().catch(() => {
+    // The crawl has been stopped or replaced: don't offer sound for it
+    if (id !== crawlId) {
+      return;
+    }
     const button = document.createElement("button");
     button.type = "button";
     button.className = "star-wars-sound";
@@ -115,6 +142,9 @@ function startSound(saber, music, container, startedAt) {
     const events = ["click", "touchend", "pointerup", "keydown"];
     const unlock = () => {
       cleanup();
+      if (id !== crawlId) {
+        return;
+      }
       const elapsed = MUSIC_OFFSET + (performance.now() - startedAt) / 1000;
       if (!music.duration || elapsed < music.duration) {
         try {
@@ -416,6 +446,7 @@ function showStaticPage() {
 
 function clearCrawl() {
   clearTimers();
+  stopCrawlAudio();
 
   sabers = [];
   saberSound = "unknown";
@@ -464,7 +495,11 @@ function resetPage() {
 }
 
 function openingCrawl(content) {
-  if (document.querySelector("div.star-wars-intro")) {
+  // Guard against the previous page's markup lingering during navigation
+  if (
+    document.querySelector("div.star-wars-intro") ||
+    !/\/(faq|guidelines)\/?$/.test(window.location.pathname)
+  ) {
     return;
   }
 
@@ -745,6 +780,7 @@ export default apiInitializer((api) => {
   setupStarfield();
 
   api.onPageChange(() => {
+    pageVisit++;
     resetPage();
 
     const crawlSelector = CRAWL_PAGES.map(
