@@ -1,0 +1,35 @@
+opening_crawl:
+  default: true
+  description: "Play the Star Wars opening crawl on the Guidelines (FAQ) page"
+
+crawl_intro_text:
+  default: "A long time ago in a galaxy far, far away..."
+  description: "The blue line shown before the logo"
+
+crawl_music:
+  default: true
+  description: "Play the Star Wars theme during the crawl, with a lightsaber button to switch the music on and off"
+
+hyperspace_button:
+  default: true
+  description: "Show the Hyperspace button. The jump to lightspeed at the end of the crawl plays either way"
+
+about_lightsabers:
+  default: true
+  description: "Add lightsabers that ignite with sound to the group headings on the About page"
+
+admins_heading:
+  default: "Jedi Masters"
+  description: "Heading for the admins on the About page. Leave blank to keep the usual heading"
+
+moderators_heading:
+  default: "Jedi Knights"
+  description: "Heading for the moderators on the About page. Leave blank to keep the usual heading"
+
+privacy_terms_transitions:
+  default: true
+  description: "Play an iris wipe on the Privacy page and a horizontal wipe on the Terms page"
+
+random_transitions:
+  default: true
+  description: "Play a random film-style scene transition (wipes, iris or clock wipe) when visitors open topic lists, categories and tags"

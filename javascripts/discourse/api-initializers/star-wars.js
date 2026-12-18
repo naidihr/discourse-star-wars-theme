@@ -6,6 +6,7 @@ import { apiInitializer } from "discourse/lib/api";
  * - Opening crawl on the FAQ / Guidelines page
  * - "Jedi Masters" / "Jedi Knights" lightsaber bars on the About page
  * - Iris wipe on the Privacy page, linear wipe on the Terms page
+ * - A random film-style transition on topic lists, categories and tags
  * - Starfield background with a Hyperspace button
  *
  * Rewritten in plain JavaScript (no jQuery) for current Discourse, which no
@@ -57,6 +58,12 @@ function clearTimers() {
 
 // Counts page changes, so work queued for one page never runs on the next.
 let pageVisit = 0;
+
+// A theme setting (see settings.yml), with a default if it isn't defined
+function setting(name, fallback) {
+  const value = settings[name];
+  return value === undefined || value === null ? fallback : value;
+}
 
 // Wait (briefly) for Ember to render an element before decorating it.
 function whenPresent(selector, callback, timeout = 3000) {
@@ -474,7 +481,9 @@ function setupStarfield() {
   }
 
   window.addEventListener("resize", resizeCanvas);
-  createHyperspaceButton();
+  if (setting("hyperspace_button", true)) {
+    createHyperspaceButton();
+  }
 
   refresh();
 }
@@ -572,7 +581,10 @@ function openingCrawl(content) {
   // "A long time ago..."
   const intro = document.createElement("div");
   intro.className = "star-wars-intro";
-  intro.textContent = "A long time ago in a galaxy far, far away...";
+  intro.textContent = setting(
+    "crawl_intro_text",
+    "A long time ago in a galaxy far, far away..."
+  );
   const saber = audioTag([[uploads.powerOn, "audio/mpeg"]]);
   const fromChord = (src) => src && `${src}#t=${MUSIC_OFFSET.toFixed(2)}`;
   const music = audioTag([
@@ -597,7 +609,9 @@ function openingCrawl(content) {
   document.body.classList.add("star-wars-crawling");
   starwars.append(logoContainer, intro, crawl);
   starwars.style.display = "block";
-  startSound(saber, music, performance.now());
+  if (setting("crawl_music", true)) {
+    startSound(saber, music, performance.now());
+  }
 
   // Intro fades in, holds, then fades out
   requestAnimationFrame(() => intro.classList.add("visible"));
@@ -791,10 +805,10 @@ function whenEach(selector, callback, timeout = 6000) {
 
 function aboutPage() {
   whenEach("body.about-page .about__admins > h2", (h) =>
-    lightsaberHeading(h, "Jedi Masters")
+    lightsaberHeading(h, setting("admins_heading", "Jedi Masters"))
   );
   whenEach("body.about-page .about__moderators > h2", (h) =>
-    lightsaberHeading(h, "Jedi Knights")
+    lightsaberHeading(h, setting("moderators_heading", "Jedi Knights"))
   );
   whenEach("body.about-page section.--custom-group > h3", (h) =>
     lightsaberHeading(h)
@@ -812,6 +826,9 @@ function aboutPage() {
 // visit is replaced, and removal uses its own timer so a page change can't
 // cancel it and leave the overlay behind.
 function playTransition(id, build, className, duration) {
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    return;
+  }
   document.getElementById(id)?.remove();
   const overlay = document.createElement("div");
   overlay.id = id;
@@ -823,9 +840,49 @@ function playTransition(id, build, className, duration) {
   setTimeout(() => overlay.remove(), duration + 200);
 }
 
-// Terms page: a hard edge sweeps across the screen, as between scenes
+// A hard edge sweeps across the screen, as between scenes in the films.
+// `from` is the side the new scene is revealed from: left, right or top.
+function edgeWipe(from = "left") {
+  playTransition(
+    "star-wars-wipe",
+    (overlay) => overlay.classList.add(`from-${from}`),
+    "go",
+    800
+  );
+}
+
+// Terms page
 function linearWipe() {
-  playTransition("star-wars-wipe", null, "go", 800);
+  edgeWipe("left");
+}
+
+// A slanted edge sweeps across
+function diagonalWipe() {
+  playTransition("star-wars-diagonal", null, "go", 900);
+}
+
+// The clock wipe: the new scene is revealed by a hand sweeping round from
+// twelve o'clock
+function clockWipe() {
+  const duration = 900;
+  playTransition(
+    "star-wars-clock",
+    (overlay) => {
+      const start = performance.now();
+      const step = (now) => {
+        const angle = Math.min(360, ((now - start) / duration) * 360);
+        const mask = `conic-gradient(transparent ${angle}deg, #000 ${angle}deg)`;
+        overlay.style.webkitMaskImage = mask;
+        overlay.style.maskImage = mask;
+        if (angle < 360) {
+          requestAnimationFrame(step);
+        }
+      };
+      requestAnimationFrame(step);
+    },
+    "go",
+    duration
+  );
 }
 
 // Privacy page: an iris opening from the centre
@@ -842,6 +899,47 @@ function irisWipe() {
   );
 }
 
+// Topic lists, categories and tags get a random scene transition when the
+// visitor arrives from another page. Single topics stay plain, so reading
+// isn't interrupted.
+const LIST_PAGE =
+  /^\/?$|(^|\/)(latest|new|unread|top|hot|categories|tags)\/?$|\/(c|tag)\//;
+
+const RANDOM_TRANSITIONS = [
+  () => edgeWipe("left"),
+  () => edgeWipe("right"),
+  () => edgeWipe("top"),
+  diagonalWipe,
+  clockWipe,
+  irisWipe,
+];
+
+let lastPath = null;
+let lastTransition = -1;
+
+function sceneTransition() {
+  const path = window.location.pathname;
+  if (path === lastPath) {
+    return; // only the filters or sort order changed
+  }
+  const firstPage = lastPath === null;
+  lastPath = path;
+
+  if (firstPage || !setting("random_transitions", true)) {
+    return;
+  }
+  if (!LIST_PAGE.test(path)) {
+    return;
+  }
+
+  let pick;
+  do {
+    pick = Math.floor(Math.random() * RANDOM_TRANSITIONS.length);
+  } while (pick === lastTransition);
+  lastTransition = pick;
+  RANDOM_TRANSITIONS[pick]();
+}
+
 // ---------------------------------------------------------------------------
 
 export default apiInitializer((api) => {
@@ -851,15 +949,22 @@ export default apiInitializer((api) => {
     pageVisit++;
     resetPage();
 
-    const crawlSelector = CRAWL_PAGES.map(
-      (page) => `${page} ${STATIC_CONTENT}`
-    ).join(", ");
-    whenPresent(crawlSelector, openingCrawl);
+    if (setting("opening_crawl", true)) {
+      const crawlSelector = CRAWL_PAGES.map(
+        (page) => `${page} ${STATIC_CONTENT}`
+      ).join(", ");
+      whenPresent(crawlSelector, openingCrawl);
+    }
 
-    aboutPage();
+    if (setting("about_lightsabers", true)) {
+      aboutPage();
+    }
 
-    whenPresent(`body.static-privacy ${STATIC_CONTENT}`, irisWipe);
+    if (setting("privacy_terms_transitions", true)) {
+      whenPresent(`body.static-privacy ${STATIC_CONTENT}`, irisWipe);
+      whenPresent(`body.static-tos ${STATIC_CONTENT}`, linearWipe);
+    }
 
-    whenPresent(`body.static-tos ${STATIC_CONTENT}`, linearWipe);
+    sceneTransition();
   });
 });
