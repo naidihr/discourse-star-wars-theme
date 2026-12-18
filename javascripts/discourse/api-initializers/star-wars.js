@@ -392,12 +392,14 @@ function showStaticPage(content) {
   }
 }
 
-function resetPage() {
+function clearCrawl() {
   clearTimers();
 
   if (stopSoundListeners) {
     stopSoundListeners();
   }
+
+  document.querySelector("button.star-wars-replay")?.remove();
 
   const starwars = document.querySelector("div.starwars");
   if (starwars) {
@@ -405,6 +407,26 @@ function resetPage() {
     starwars.innerHTML = "";
     starwars.style.display = "none";
   }
+}
+
+// Offered once the crawl has finished, so visitors don't refresh the page
+// (a refresh ends a Theme Creator preview).
+function showReplayButton(content) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "star-wars-replay";
+  button.textContent = "Replay";
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    clearCrawl();
+    setHyperspace(false);
+    openingCrawl(content);
+  });
+  document.body.appendChild(button);
+}
+
+function resetPage() {
+  clearCrawl();
 
   document.body.classList.remove("star-wars-crawling");
 
@@ -504,6 +526,10 @@ function openingCrawl(content) {
           document.body.classList.remove("star-wars-crawling");
           showStaticPage(content);
           setCursor("auto");
+          if (stopSoundListeners) {
+            stopSoundListeners(); // the music is over, so drop the sound prompt
+          }
+          showReplayButton(content);
         }, 6000);
       }
     };
