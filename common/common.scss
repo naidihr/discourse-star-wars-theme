@@ -304,29 +304,35 @@ button.lightsaber.lit .lightsaber-blade {
     to { box-shadow: 0 0 5px 2px #ff4d4d, 0 0 15px 5px rgba(229, 17, 21, 0.85); }
 }
 
-#iris {
-    position: absolute;
-    /*margin: 0 auto;
-    margin-left: auto; 
-    margin-right: auto; */
-    width: 200vh;    
-    height: 200vh;
-    top: -50vh;    
-    left: calc(-50vh + 50vw - 50vh);
-	border-radius: 50%;
-	box-sizing: border-box;
-	text-decoration: none;
-	background-position: center;
-	background-size: 100% 100%;
-	border: 100vh solid rgba(0,0,0,1);
-    pointer-events: none;
+// Privacy page: an iris wipe, opening from the centre of the screen
+#star-wars-iris {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
     z-index: 2000;
-    transition: border 1s;
-    transition-timing-function: linear;
-    
+    overflow: hidden;
+    pointer-events: none;
 }
-#iris.collapse {
-	border: 0px solid rgba(0,0,0,1);
+
+#star-wars-iris .iris-hole {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    // The shadow is wider than the screen's half-diagonal, so the screen
+    // starts fully black whatever its shape
+    box-shadow: 0 0 0 150vmax #000;
+    transition: width 1s ease-in, height 1s ease-in;
+}
+
+#star-wars-iris.open .iris-hole {
+    width: 150vmax;
+    height: 150vmax;
 }
 
 div.b-header {

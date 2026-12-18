@@ -705,32 +705,38 @@ function aboutPage() {
   );
 }
 
-// The film's classic scene change: a hard edge sweeps across the screen,
-// revealing the new scene behind it
-function linearWipe() {
-  if (document.getElementById("star-wars-wipe")) {
-    return;
-  }
-  const wipe = document.createElement("div");
-  wipe.id = "star-wars-wipe";
-  document.body.appendChild(wipe);
+// Plays a one-off transition overlay. Any overlay left over from an earlier
+// visit is replaced, and removal uses its own timer so a page change can't
+// cancel it and leave the overlay behind.
+function playTransition(id, build, className, duration) {
+  document.getElementById(id)?.remove();
+  const overlay = document.createElement("div");
+  overlay.id = id;
+  build?.(overlay);
+  document.body.appendChild(overlay);
   requestAnimationFrame(() =>
-    requestAnimationFrame(() => wipe.classList.add("go"))
+    requestAnimationFrame(() => overlay.classList.add(className))
   );
-  later(() => wipe.remove(), 1000);
+  setTimeout(() => overlay.remove(), duration + 200);
 }
 
+// Terms page: a hard edge sweeps across the screen, as between scenes
+function linearWipe() {
+  playTransition("star-wars-wipe", null, "go", 800);
+}
+
+// Privacy page: an iris opening from the centre
 function irisWipe() {
-  if (document.getElementById("iris")) {
-    return;
-  }
-  const iris = document.createElement("div");
-  iris.id = "iris";
-  document.body.appendChild(iris);
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => iris.classList.add("collapse"))
+  playTransition(
+    "star-wars-iris",
+    (overlay) => {
+      const hole = document.createElement("div");
+      hole.className = "iris-hole";
+      overlay.appendChild(hole);
+    },
+    "open",
+    1000
   );
-  later(() => iris.remove(), 1100);
 }
 
 // ---------------------------------------------------------------------------
