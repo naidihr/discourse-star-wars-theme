@@ -4,7 +4,7 @@
   "license_url": null,
   "about_url": "https://meta.discourse.org/t/star-wars-theme/150351",
   "authors": "Rhidian",
-  "theme_version": "2.3.0",
+  "theme_version": "2.4.0",
   "minimum_discourse_version": null,
   "maximum_discourse_version": null,
   "assets": {
@@ -12,7 +12,9 @@
     "Star_Wars_original_opening_crawl_1977_mp3": "assets/Star_Wars_original_opening_crawl_1977_mp3.mp3",
     "Star_Wars_original_opening_crawl_1977_ogg": "assets/Star_Wars_original_opening_crawl_1977_ogg.ogg",
     "greenLightsaber": "assets/greenLightsaber.png",
-    "powerOn": "assets/powerOn.mp3"
+    "powerOn": "assets/powerOn.mp3",
+    "NewsCycleBold": "assets/NewsCycle-Bold.ttf",
+    "NewsCycleRegular": "assets/NewsCycle-Regular.ttf"
   },
   "color_schemes": {
     "Dark": {

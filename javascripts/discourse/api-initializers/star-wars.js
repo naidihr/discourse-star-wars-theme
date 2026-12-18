@@ -409,6 +409,10 @@ function showStaticPage(content) {
 function clearCrawl() {
   clearTimers();
 
+  sabers = [];
+  saberSound = "unknown";
+  document.querySelector("button.star-wars-ignite")?.remove();
+
   if (stopSoundListeners) {
     stopSoundListeners();
   }
@@ -564,33 +568,138 @@ function openingCrawl(content) {
   }, CRAWL_AT);
 }
 
+// ---------------------------------------------------------------------------
+// About page lightsabers
+// ---------------------------------------------------------------------------
+
+let sabers = [];
+let saberSound = "unknown"; // unknown | checking | allowed | blocked
+let saberAudio = null;
+let saberCheck = null;
+
+// One shared audio element: once a tap has started it, phones let it replay
+function playSaberSound() {
+  const src = (settings.theme_uploads || {}).powerOn;
+  if (!src) {
+    return Promise.reject(new Error("no sound"));
+  }
+  if (!saberAudio) {
+    saberAudio = new Audio(src);
+    saberAudio.volume = 0.7;
+  }
+  saberAudio.currentTime = 0;
+  return saberAudio.play();
+}
+
+function setSaber(saber, lit, withSound) {
+  saber.classList.toggle("lit", lit);
+  saber.setAttribute("aria-pressed", String(lit));
+  if (lit && withSound) {
+    playSaberSound().catch(() => {});
+  }
+}
+
+function igniteUnlit(startDelay = 0) {
+  sabers
+    .filter((s) => s.isConnected && !s.classList.contains("lit"))
+    .forEach((saber, i) =>
+      later(() => setSaber(saber, true, true), startDelay + i * 450)
+    );
+}
+
+function showIgniteButton() {
+  if (document.querySelector("button.star-wars-ignite")) {
+    return;
+  }
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "star-wars-ignite";
+  button.textContent = "Ignite lightsabers";
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    button.remove();
+    saberSound = "allowed";
+    igniteUnlit();
+  });
+  document.body.appendChild(button);
+}
+
+// Called once new sabers have appeared. Tries the sound; if the browser
+// blocks it, the sabers wait for the Ignite button.
+function startSabers() {
+  if (saberSound === "allowed") {
+    igniteUnlit();
+    return;
+  }
+  if (saberSound !== "unknown") {
+    return;
+  }
+  saberSound = "checking";
+  const first = sabers.find((s) => !s.classList.contains("lit"));
+  playSaberSound()
+    .then(() => {
+      saberSound = "allowed";
+      if (first) {
+        setSaber(first, true, false); // its sound is already playing
+      }
+      igniteUnlit(450);
+    })
+    .catch(() => {
+      saberSound = "blocked";
+      showIgniteButton();
+    });
+}
+
 function lightsaberHeading(heading, title) {
   if (heading.dataset.starWars) {
     return;
   }
   heading.dataset.starWars = "true";
-  heading.textContent = title;
-  heading.style.display = "inline-block";
+  if (title) {
+    heading.textContent = title;
+  }
+  heading.classList.add("star-wars-saber-heading");
 
-  const bar = document.createElement("div");
-  bar.className = "progressbar clearfix";
-  const fill = document.createElement("div");
-  fill.className = "progressbar-bar";
-  bar.appendChild(fill);
-  heading.appendChild(bar);
+  const saber = document.createElement("button");
+  saber.type = "button";
+  saber.className = "lightsaber";
+  saber.setAttribute("aria-label", "Lightsaber");
+  saber.setAttribute("aria-pressed", "false");
+  saber.innerHTML =
+    '<span class="lightsaber-hilt"></span><span class="lightsaber-blade"></span>';
+  saber.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setSaber(saber, !saber.classList.contains("lit"), true);
+  });
+  heading.appendChild(saber);
+  sabers.push(saber);
 
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => (fill.style.width = "100%"))
-  );
+  clearTimeout(saberCheck);
+  saberCheck = later(startSabers, 300);
+}
+
+// Keep looking for a while: extra groups load after the page
+function whenEach(selector, callback, timeout = 6000) {
+  const start = performance.now();
+  const scan = () => {
+    document.querySelectorAll(selector).forEach(callback);
+    if (performance.now() - start < timeout) {
+      timers.push(setTimeout(scan, 250));
+    }
+  };
+  scan();
 }
 
 function aboutPage() {
-  // Current About page layout
-  whenPresent("body.about-page .about__admins h2", (h) =>
+  whenEach("body.about-page .about__admins > h2", (h) =>
     lightsaberHeading(h, "Jedi Masters")
   );
-  whenPresent("body.about-page .about__moderators h2", (h) =>
+  whenEach("body.about-page .about__moderators > h2", (h) =>
     lightsaberHeading(h, "Jedi Knights")
+  );
+  whenEach("body.about-page section.--custom-group > h3", (h) =>
+    lightsaberHeading(h)
   );
 }
 

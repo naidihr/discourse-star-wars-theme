@@ -1,3 +1,19 @@
+// News Cycle: a free revival of News Gothic, the typeface of the Star Wars
+// crawl (SIL Open Font License; see NewsCycle-OFL.txt)
+@font-face {
+    font-family: "News Cycle";
+    src: url($NewsCycleBold) format("truetype");
+    font-weight: 700;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "News Cycle";
+    src: url($NewsCycleRegular) format("truetype");
+    font-weight: 400;
+    font-display: swap;
+}
+
 body {
   background: #000;
 }
@@ -8,6 +24,8 @@ div.contents.body-page{
 }
 
 div.star-wars-intro {
+    font-family: "News Cycle", "News Gothic MT", sans-serif;
+    font-weight: 400;
     position: fixed;
     top: 50%;
     left: 50%;
@@ -105,7 +123,7 @@ div.parallax .crawl-text {
     left: 0;
     width: 100%;
     color: #FFE81F;
-    font-family: "Franklin Gothic Medium", "Arial Narrow", Century Gothic, CenturyGothic, AppleGothic, sans-serif;
+    font-family: "News Cycle", "News Gothic MT", "Franklin Gothic Medium", "Arial Narrow", sans-serif;
     font-weight: bold;
     font-size: clamp(17px, 4.6vw, 36px);
     line-height: 1.45;
@@ -153,7 +171,8 @@ div.starwars {
 // Hyperspace, sound and replay buttons share one style so they line up
 button.star-wars-hyperspace,
 button.star-wars-sound,
-button.star-wars-replay {
+button.star-wars-replay,
+button.star-wars-ignite {
     position: fixed;
     bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
     z-index: 1002;
@@ -196,6 +215,13 @@ button.star-wars-replay {
     color: #FFE81F;
 }
 
+button.star-wars-ignite {
+    right: 1rem;
+    color: #ff6b6b;
+    border-color: #ff3838;
+    box-shadow: 0 0 8px rgba(255, 56, 56, 0.5);
+}
+
 button.star-wars-replay::before {
     content: "\21BB";
 }
@@ -215,47 +241,55 @@ body.star-wars-crawling {
     }
 }
 
-.progressbar {
- /* margin-top: 10%;*/
-  position: relative;
-  display: block;
-  height: 10px;
-  width: 100%;
-  background: none;
-  
-  
-  
-  -webkit-transition: 2s linear;
-  -moz-transition: 2s linear;
-  -ms-transition: 2s linear;
-  -o-transition: 2s linear;
-  transition: 2s linear;
-  
-  -webkit-transition-property: width, background-color;
-  -moz-transition-property: width, background-color;
-  -ms-transition-property: width, background-color;
-  -o-transition-property: width, background-color;
-  transition-property: width, background-color;
-  
-  filter: blur(1px);
-  -moz-filter: blur(1px);
-  -webkit-filter: blur(1px);
-  -o-filter: blur(1px);
-  -ms-filter: blur(1px);
+// About page lightsabers: a hilt and a blade that ignites
+.star-wars-saber-heading {
+    display: inline-block;
 }
 
-.progressbar-bar {    
-  height: 10px;
-  width: 0px;
-  background: red;
-  border-radius: 0 12px 12px 0;
-  
-  background: -webkit-linear-gradient(top, rgba(229, 17, 21, 1) 0%, rgba(254, 254, 254, 1) 30%, rgba(254, 254, 254, 1) 0%, rgba(254, 254, 254, 1) 60%, rgba(229, 17, 21, 1) 100%);
-  
-  -webkit-box-shadow: 0px 0px 8px 2px rgba(255,56,56,1);
-  -moz-box-shadow: 0px 0px 8px 2px rgba(255,56,56,1);
-  box-shadow: 0px 0px 8px 2px rgba(255,56,56,1);
+button.lightsaber {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 8em;
+    height: 14px;
+    margin: 6px 0 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
 }
+
+.lightsaber-hilt {
+    flex: 0 0 28px;
+    height: 9px;
+    border-radius: 2px;
+    background: linear-gradient(#f2f2f2, #8a8a8a 45%, #3a3a3a 55%, #b5b5b5);
+    box-shadow: inset 4px 0 0 #222, inset -3px 0 0 #555;
+}
+
+.lightsaber-blade {
+    flex: 0 0 auto;
+    width: 0;
+    height: 5px;
+    border-radius: 0 6px 6px 0;
+    background: #fff;
+    box-shadow: 0 0 4px 2px #ff3838, 0 0 12px 4px rgba(229, 17, 21, 0.75);
+    opacity: 0;
+    transition: width 0.35s ease-out, opacity 0s linear 0.35s;
+}
+
+button.lightsaber.lit .lightsaber-blade {
+    width: calc(100% - 28px);
+    opacity: 1;
+    transition: width 0.35s ease-out, opacity 0s;
+    animation: saber-flicker 0.12s infinite alternate 0.35s;
+}
+
+@keyframes saber-flicker {
+    from { box-shadow: 0 0 4px 2px #ff3838, 0 0 12px 4px rgba(229, 17, 21, 0.75); }
+    to { box-shadow: 0 0 5px 2px #ff4d4d, 0 0 15px 5px rgba(229, 17, 21, 0.85); }
+}
+
 #iris {
     position: absolute;
     /*margin: 0 auto;
