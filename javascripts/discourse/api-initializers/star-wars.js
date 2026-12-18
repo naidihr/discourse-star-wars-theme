@@ -6,7 +6,7 @@ import { apiInitializer } from "discourse/lib/api";
  * - Opening crawl on the FAQ / Guidelines page
  * - "Jedi Masters" / "Jedi Knights" lightsaber bars on the About page
  * - Iris wipe on the Privacy page, linear wipe on the Terms page
- * - Starfield background with a hold-to-jump hyperspace effect
+ * - Starfield background with a Hyperspace button
  *
  * Rewritten in plain JavaScript (no jQuery) for current Discourse, which no
  * longer runs <script type="text/discourse-plugin"> blocks.
@@ -181,12 +181,33 @@ function stopJump() {
   }
 }
 
-function pressStart() {
-  if (velocity.z === BASE_Z) {
-    timeJump = setTimeout(startJump, 500);
+let hyperspaceButton;
+let hyperspaceOn = false;
+
+function setHyperspace(on) {
+  hyperspaceOn = on;
+  if (on) {
+    startJump();
   } else {
     stopJump();
   }
+  if (hyperspaceButton) {
+    hyperspaceButton.classList.toggle("active", on);
+    hyperspaceButton.setAttribute("aria-pressed", String(on));
+    hyperspaceButton.textContent = on ? "Exit hyperspace" : "Hyperspace";
+  }
+}
+
+function createHyperspaceButton() {
+  hyperspaceButton = document.createElement("button");
+  hyperspaceButton.type = "button";
+  hyperspaceButton.className = "star-wars-hyperspace";
+  hyperspaceButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    setHyperspace(!hyperspaceOn);
+  });
+  document.body.appendChild(hyperspaceButton);
+  setHyperspace(false);
 }
 
 function resizeCanvas() {
@@ -352,11 +373,7 @@ function setupStarfield() {
   }
 
   window.addEventListener("resize", resizeCanvas);
-  window.addEventListener("mousedown", pressStart);
-  window.addEventListener("mouseup", stopJump);
-  window.addEventListener("touchstart", pressStart, { passive: true });
-  window.addEventListener("touchend", stopJump, { passive: true });
-  window.addEventListener("touchmove", stopJump, { passive: true });
+  createHyperspaceButton();
 
   refresh();
 }
@@ -396,7 +413,7 @@ function resetPage() {
     .querySelectorAll("section.container")
     .forEach((el) => (el.style.display = ""));
 
-  stopJump();
+  setHyperspace(false);
   setCursor("auto");
 }
 
@@ -480,9 +497,9 @@ function openingCrawl(content) {
         crawlFrame = requestAnimationFrame(step);
       } else {
         crawlFrame = null;
-        startJump();
+        setHyperspace(true);
         later(() => {
-          stopJump();
+          setHyperspace(false);
           crawl.style.display = "none";
           document.body.classList.remove("star-wars-crawling");
           showStaticPage(content);
