@@ -396,14 +396,22 @@ function setupStarfield() {
 // Page effects
 // ---------------------------------------------------------------------------
 
-function showStaticPage(content) {
-  const container = document.querySelector("section.container");
-  if (container) {
-    container.style.display = "";
-  }
-  if (content) {
-    content.style.display = "";
-  }
+// While the crawl plays, hide the page text but keep the About / Guidelines /
+// Terms / Privacy links, so visitors can leave without refreshing
+let hiddenForCrawl = [];
+
+function hidePageText(content) {
+  const parent = content.parentElement;
+  const siblings = parent ? [...parent.children] : [content];
+  hiddenForCrawl = siblings.filter(
+    (el) => !el.matches("ul.nav-pills") && el.style.display !== "none"
+  );
+  hiddenForCrawl.forEach((el) => (el.style.display = "none"));
+}
+
+function showStaticPage() {
+  hiddenForCrawl.forEach((el) => (el.style.display = ""));
+  hiddenForCrawl = [];
 }
 
 function clearCrawl() {
@@ -449,9 +457,7 @@ function resetPage() {
   document.body.classList.remove("star-wars-crawling");
 
   // If the user navigates away mid-crawl, make sure the page comes back.
-  document
-    .querySelectorAll("section.container")
-    .forEach((el) => (el.style.display = ""));
+  showStaticPage();
 
   setHyperspace(false);
   setCursor("auto");
@@ -464,7 +470,6 @@ function openingCrawl(content) {
 
   const uploads = settings.theme_uploads || {};
   const starwars = document.querySelector("div.starwars");
-  const container = document.querySelector("section.container");
 
   // Logo
   const logoContainer = document.createElement("div");
@@ -498,10 +503,7 @@ function openingCrawl(content) {
   plane.appendChild(text);
   crawl.appendChild(plane);
 
-  if (container) {
-    container.style.display = "none";
-  }
-  content.style.display = "none";
+  hidePageText(content);
 
   document.body.classList.add("star-wars-crawling");
   starwars.append(logoContainer, intro, crawl);
@@ -556,7 +558,7 @@ function openingCrawl(content) {
       later(() => {
         setHyperspace(false);
         document.body.classList.remove("star-wars-crawling");
-        showStaticPage(content);
+        showStaticPage();
         setCursor("auto");
         if (stopSoundListeners) {
           stopSoundListeners(); // the music is over, so drop the sound prompt

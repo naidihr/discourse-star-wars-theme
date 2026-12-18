@@ -166,6 +166,11 @@ div.starwars {
     width: 100%;
     height: 100%;
     overflow: hidden;
+    pointer-events: none; // let taps reach the page links underneath
+
+    button {
+        pointer-events: auto;
+    }
 }
 
 // Hyperspace, sound and replay buttons share one style so they line up
@@ -226,8 +231,14 @@ button.star-wars-replay::before {
     content: "\21BB";
 }
 
-// Clear the sidebar out of the way while the crawl plays
+// Clear the sidebar out of the way while the crawl plays, but keep the page
+// links (About, Guidelines, Terms, Privacy) above it so visitors can leave
 body.star-wars-crawling {
+    .nav-pills {
+        position: relative;
+        z-index: 1003;
+    }
+
     .sidebar-wrapper {
         display: none;
     }
