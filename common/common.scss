@@ -333,13 +333,20 @@ div.b-header {
     z-index: 1000;
 }
 
-.wipe{
-  white-space: nowrap;
-  overflow: hidden;
-  width: 100%;
-  animation: linearwipe 1s steps(100, end); 
-}
+// Terms page: a horizontal wipe, as between scenes in the films
+#star-wars-wipe {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2000;
+    background: #000;
+    pointer-events: none;
+    clip-path: inset(0 0 0 0);
+    transition: clip-path 0.8s linear;
 
-@keyframes linearwipe{ 
-  from { width: 0%; } 
+    &.go {
+        clip-path: inset(0 0 0 100%);
+    }
 }  

@@ -705,6 +705,21 @@ function aboutPage() {
   );
 }
 
+// The film's classic scene change: a hard edge sweeps across the screen,
+// revealing the new scene behind it
+function linearWipe() {
+  if (document.getElementById("star-wars-wipe")) {
+    return;
+  }
+  const wipe = document.createElement("div");
+  wipe.id = "star-wars-wipe";
+  document.body.appendChild(wipe);
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => wipe.classList.add("go"))
+  );
+  later(() => wipe.remove(), 1000);
+}
+
 function irisWipe() {
   if (document.getElementById("iris")) {
     return;
@@ -735,8 +750,6 @@ export default apiInitializer((api) => {
 
     whenPresent(`body.static-privacy ${STATIC_CONTENT}`, irisWipe);
 
-    whenPresent(`body.static-tos ${STATIC_CONTENT}`, (content) =>
-      later(() => content.classList.add("wipe"), 100)
-    );
+    whenPresent(`body.static-tos ${STATIC_CONTENT}`, linearWipe);
   });
 });
