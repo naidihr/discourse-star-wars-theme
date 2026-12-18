@@ -346,6 +346,8 @@ function resetPage() {
     starwars.style.display = "none";
   }
 
+  document.body.classList.remove("star-wars-crawling");
+
   // If the user navigates away mid-crawl, make sure the page comes back.
   document
     .querySelectorAll("section.container")
@@ -400,6 +402,7 @@ function openingCrawl(content) {
   }
   content.style.display = "none";
 
+  document.body.classList.add("star-wars-crawling");
   starwars.append(logoContainer, intro, crawl);
   starwars.style.display = "block";
 
@@ -438,6 +441,7 @@ function openingCrawl(content) {
         later(() => {
           stopJump();
           crawl.style.display = "none";
+          document.body.classList.remove("star-wars-crawling");
           showStaticPage(content);
           setCursor("auto");
         }, 6000);

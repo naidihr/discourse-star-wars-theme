@@ -133,6 +133,21 @@ div.starwars {
     display: none;
 }
 
+// Clear the sidebar out of the way while the crawl plays
+body.star-wars-crawling {
+    .sidebar-wrapper {
+        display: none;
+    }
+
+    #main-outlet-wrapper {
+        grid-template-columns: 0 minmax(0, 1fr);
+    }
+
+    .d-header .header-sidebar-toggle {
+        visibility: hidden;
+    }
+}
+
 .progressbar {
  /* margin-top: 10%;*/
   position: relative;
