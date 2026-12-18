@@ -68,7 +68,7 @@ function ensureElement(tag, className, id) {
 
 function audioTag(sources) {
   const audio = document.createElement("audio");
-  audio.autoplay = true;
+  audio.preload = "auto";
   sources.forEach(([src, type]) => {
     if (src) {
       const source = document.createElement("source");
@@ -78,6 +78,45 @@ function audioTag(sources) {
     }
   });
   return audio;
+}
+
+// Browsers (iPhones especially) block sound until the visitor taps the page.
+// Try to play straight away; if that is refused, offer a sound button and
+// start the music on the first tap, jumping to where the crawl has got to.
+let stopSoundListeners = null;
+
+function startSound(saber, music, container, startedAt) {
+  saber.play().catch(() => {});
+
+  music.play().catch(() => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "star-wars-sound";
+    button.textContent = "\u{1F50A} Tap for sound";
+    container.appendChild(button);
+
+    const events = ["click", "touchend", "pointerup", "keydown"];
+    const unlock = () => {
+      cleanup();
+      const elapsed = (performance.now() - startedAt) / 1000;
+      if (!music.duration || elapsed < music.duration) {
+        try {
+          music.currentTime = elapsed;
+        } catch {
+          // ignore: some browsers refuse seeking before metadata loads
+        }
+        music.play().catch(() => {});
+      }
+    };
+    const cleanup = () => {
+      events.forEach((e) => document.removeEventListener(e, unlock, true));
+      button.remove();
+      stopSoundListeners = null;
+    };
+
+    events.forEach((e) => document.addEventListener(e, unlock, true));
+    stopSoundListeners = cleanup;
+  });
 }
 
 // jQuery's default "swing" easing, so the crawl feels the same as before.
@@ -339,6 +378,10 @@ function showStaticPage(content) {
 function resetPage() {
   clearTimers();
 
+  if (stopSoundListeners) {
+    stopSoundListeners();
+  }
+
   const starwars = document.querySelector("div.starwars");
   if (starwars) {
     starwars.querySelectorAll("audio").forEach((a) => a.pause());
@@ -379,13 +422,12 @@ function openingCrawl(content) {
   const intro = document.createElement("div");
   intro.className = "star-wars-intro";
   intro.textContent = "A long time ago in a galaxy far, far away...";
-  intro.appendChild(audioTag([[uploads.powerOn, "audio/mpeg"]]));
-  intro.appendChild(
-    audioTag([
-      [uploads.Star_Wars_original_opening_crawl_1977_ogg, "audio/ogg"],
-      [uploads.Star_Wars_original_opening_crawl_1977_mp3, "audio/mpeg"],
-    ])
-  );
+  const saber = audioTag([[uploads.powerOn, "audio/mpeg"]]);
+  const music = audioTag([
+    [uploads.Star_Wars_original_opening_crawl_1977_ogg, "audio/ogg"],
+    [uploads.Star_Wars_original_opening_crawl_1977_mp3, "audio/mpeg"],
+  ]);
+  intro.append(saber, music);
 
   // The crawl itself: a copy of the FAQ text between two spacer blocks
   const crawl = document.createElement("div");
@@ -405,6 +447,7 @@ function openingCrawl(content) {
   document.body.classList.add("star-wars-crawling");
   starwars.append(logoContainer, intro, crawl);
   starwars.style.display = "block";
+  startSound(saber, music, starwars, performance.now());
 
   const padHeight = `${canvas.clientHeight || window.innerHeight}px`;
   padTop.style.height = padHeight;
