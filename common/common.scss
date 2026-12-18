@@ -231,6 +231,12 @@ button.star-wars-replay::before {
     content: "\21BB";
 }
 
+// Desktop only: give the sidebar's column to the page while the crawl plays
+// (phones have no sidebar, and changing their layout hides the page links)
+.desktop-view body.star-wars-crawling #main-outlet-wrapper {
+    grid-template-columns: 0 minmax(0, 1fr);
+}
+
 // Clear the sidebar out of the way while the crawl plays, but keep the page
 // links (About, Guidelines, Terms, Privacy) above it so visitors can leave
 body.star-wars-crawling {
@@ -243,9 +249,6 @@ body.star-wars-crawling {
         display: none;
     }
 
-    #main-outlet-wrapper {
-        grid-template-columns: 0 minmax(0, 1fr);
-    }
 
     .d-header .header-sidebar-toggle {
         visibility: hidden;
