@@ -214,10 +214,99 @@ button.star-wars-hyperspace {
     }
 }
 
-button.star-wars-sound,
 button.star-wars-replay {
-    right: 1rem;
+    // leaves room for the sound saber on its right
+    right: 7.5rem;
     color: #FFE81F;
+}
+
+// Sound control: a lightsaber. Lit = music on; while the music plays it
+// sways like a conductor's baton.
+button.star-wars-sound {
+    right: 1rem;
+    width: 6rem;
+    padding: 0;
+    overflow: visible;
+    color: #8fc7ff;
+    border-color: #2C8BCF;
+
+    .sound-saber {
+        position: absolute;
+        top: 50%;
+        left: 0.8rem;
+        right: 0.8rem;
+        height: 0.5rem;
+        margin-top: -0.25rem;
+        display: flex;
+        align-items: center;
+        transform-origin: 0.55rem 50%;
+        pointer-events: none;
+    }
+
+    .sound-saber-hilt {
+        flex: 0 0 1.1rem;
+        height: 0.5rem;
+        border-radius: 0.12rem;
+        background: linear-gradient(#e6e6e6, #7a7a7a 55%, #3a3a3a);
+        box-shadow: inset 0.25rem 0 0 #222, inset -0.12rem 0 0 #555;
+    }
+
+    .sound-saber-blade {
+        width: 0;
+        height: 0.22rem;
+        border-radius: 0 0.15rem 0.15rem 0;
+        background: #f4fbff;
+        opacity: 0;
+        transition: width 0.3s ease-in, opacity 0s linear 0.3s;
+    }
+
+    .sound-saber-label {
+        position: absolute;
+        left: 2.3rem;
+        top: 50%;
+        transform: translateY(-50%);
+        transition: opacity 0.2s;
+        pointer-events: none;
+    }
+
+    &.lit {
+        box-shadow: 0 0 10px rgba(44, 139, 207, 0.6);
+
+        .sound-saber-blade {
+            width: calc(100% - 1.1rem);
+            opacity: 1;
+            box-shadow: 0 0 4px 2px #4aa8ff, 0 0 12px 4px rgba(44, 139, 207, 0.8);
+            transition: width 0.35s ease-out, opacity 0s;
+        }
+
+        .sound-saber-label {
+            opacity: 0;
+        }
+    }
+
+    &.conducting .sound-saber {
+        animation: saber-conduct 0.56s ease-in-out infinite alternate;
+    }
+
+    &.waiting {
+        animation: saber-waiting 1.2s ease-in-out infinite;
+    }
+}
+
+@keyframes saber-conduct {
+    from { transform: rotate(-7deg); }
+    to { transform: rotate(7deg); }
+}
+
+@keyframes saber-waiting {
+    50% { box-shadow: 0 0 14px rgba(44, 139, 207, 0.9); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    button.star-wars-sound.conducting .sound-saber,
+    button.star-wars-sound.waiting {
+        animation: none;
+    }
 }
 
 button.star-wars-ignite {

@@ -104,11 +104,6 @@ function audioTag(sources) {
   return audio;
 }
 
-// Browsers (iPhones especially) block sound until the visitor taps the page.
-// Try to play straight away; if that is refused, offer a sound button and
-// start the music on the first tap, jumping to where the crawl has got to.
-let stopSoundListeners = null;
-
 // Every sound a crawl starts, so all of it can be stopped when the visitor
 // leaves or replays, even if the element is no longer on the page.
 let crawlAudio = [];
@@ -121,49 +116,111 @@ function stopCrawlAudio() {
     audio.pause();
   });
   crawlAudio = [];
+  document.querySelector("button.star-wars-sound")?.remove();
 }
 
-function startSound(saber, music, container, startedAt) {
+// The sound control is a lightsaber: lit means the music is on. Browsers
+// (iPhones especially) may block the music until the visitor taps, so the
+// saber starts unlit in that case; igniting it joins the music wherever the
+// crawl has got to. While the music plays, the saber sways like a baton.
+function startSound(saber, music, startedAt) {
   const id = crawlId;
   crawlAudio.push(saber, music);
   saber.play().catch(() => {});
 
-  music.play().catch(() => {
-    // The crawl has been stopped or replaced: don't offer sound for it
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "star-wars-sound";
+  button.innerHTML =
+    '<span class="sound-saber"><span class="sound-saber-hilt"></span>' +
+    '<span class="sound-saber-blade"></span></span>' +
+    '<span class="sound-saber-label">Sound</span>';
+  document.body.appendChild(button);
+
+  let started = false;
+
+  const update = () => {
+    const on = button.classList.contains("lit");
+    button.setAttribute("aria-pressed", String(on));
+    button.setAttribute("aria-label", on ? "Turn sound off" : "Turn sound on");
+    button.title = on ? "Sound off" : "Sound on";
+    button.classList.toggle("conducting", on && !music.paused);
+  };
+  const setLit = (on) => {
+    button.classList.toggle("lit", on);
+    update();
+  };
+
+  // Jump to where the crawl has got to; false once the music would be over
+  const catchUp = () => {
+    const elapsed = MUSIC_OFFSET + (performance.now() - startedAt) / 1000;
+    if (music.duration && elapsed >= music.duration) {
+      return false;
+    }
+    if (music.readyState < 1) {
+      // Too early to seek: do it as soon as the file's length is known
+      music.addEventListener("loadedmetadata", catchUp, { once: true });
+      return true;
+    }
+    try {
+      music.currentTime = elapsed;
+    } catch {
+      // ignore: some browsers refuse seeking before metadata loads
+    }
+    return true;
+  };
+
+  ["playing", "pause"].forEach((e) => music.addEventListener(e, update));
+  music.addEventListener("ended", () => setLit(false));
+
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
     if (id !== crawlId) {
       return;
     }
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "star-wars-sound";
-    button.textContent = "\u{1F50A} Tap for sound";
-    container.appendChild(button);
-
-    const events = ["click", "touchend", "pointerup", "keydown"];
-    const unlock = () => {
-      cleanup();
-      if (id !== crawlId) {
+    if (button.classList.contains("lit")) {
+      music.muted = true;
+      setLit(false);
+      return;
+    }
+    if (music.ended) {
+      return;
+    }
+    playSaberSound().catch(() => {});
+    music.muted = false;
+    setLit(true);
+    if (music.paused) {
+      if (!started && !catchUp()) {
+        setLit(false);
         return;
       }
-      const elapsed = MUSIC_OFFSET + (performance.now() - startedAt) / 1000;
-      if (!music.duration || elapsed < music.duration) {
-        try {
-          music.currentTime = elapsed;
-        } catch {
-          // ignore: some browsers refuse seeking before metadata loads
-        }
-        music.play().catch(() => {});
-      }
-    };
-    const cleanup = () => {
-      events.forEach((e) => document.removeEventListener(e, unlock, true));
-      button.remove();
-      stopSoundListeners = null;
-    };
-
-    events.forEach((e) => document.addEventListener(e, unlock, true));
-    stopSoundListeners = cleanup;
+      music
+        .play()
+        .then(() => (started = true))
+        .catch(() => setLit(false));
+    }
   });
+
+  music
+    .play()
+    .then(() => {
+      started = true;
+      if (id === crawlId) {
+        setLit(true);
+      }
+    })
+    .catch(() => {
+      if (id === crawlId) {
+        setLit(false);
+        button.classList.add("waiting"); // pulse until tapped
+        button.addEventListener(
+          "click",
+          () => button.classList.remove("waiting"),
+          { once: true }
+        );
+      }
+    });
+  update();
 }
 
 function setCursor(value) {
@@ -452,9 +509,6 @@ function clearCrawl() {
   saberSound = "unknown";
   document.querySelector("button.star-wars-ignite")?.remove();
 
-  if (stopSoundListeners) {
-    stopSoundListeners();
-  }
 
   document.querySelector("button.star-wars-replay")?.remove();
 
@@ -543,7 +597,7 @@ function openingCrawl(content) {
   document.body.classList.add("star-wars-crawling");
   starwars.append(logoContainer, intro, crawl);
   starwars.style.display = "block";
-  startSound(saber, music, starwars, performance.now());
+  startSound(saber, music, performance.now());
 
   // Intro fades in, holds, then fades out
   requestAnimationFrame(() => intro.classList.add("visible"));
@@ -595,9 +649,6 @@ function openingCrawl(content) {
         document.body.classList.remove("star-wars-crawling");
         showStaticPage();
         setCursor("auto");
-        if (stopSoundListeners) {
-          stopSoundListeners(); // the music is over, so drop the sound prompt
-        }
         showReplayButton(content);
       }, 6000);
     };
