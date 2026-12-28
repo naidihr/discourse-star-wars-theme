@@ -602,10 +602,46 @@ function setHyperspace3d(on) {
     });
 }
 
+// With "random", a new scene is picked on each full load, and again when the
+// visitor opens another page once the current one has had its time. The last
+// scene is remembered, so none comes up twice in a row.
+const LAST_SCENE_KEY = "star-wars-last-scene";
+const FADE = 800; // matches the canvas transition in common.scss
+
+let lastScene = null;
+let backdropEl = null;
+let backdropStill = null; // used instead of backdropFx for reduced motion
+let backdropSince = 0;
+let backdropPath = null;
+let backdropChanging = false;
+
+function nextScene() {
+  if (!lastScene) {
+    try {
+      lastScene = window.localStorage.getItem(LAST_SCENE_KEY);
+    } catch {
+      // storage is blocked: only remembered until the next reload
+    }
+  }
+  const choices = SCENES_3D.filter((name) => name !== lastScene);
+  lastScene = choices[Math.floor(Math.random() * choices.length)];
+  try {
+    window.localStorage.setItem(LAST_SCENE_KEY, lastScene);
+  } catch {
+    // as above
+  }
+  return lastScene;
+}
+
+// The address without a topic's post number, which changes while reading
+function pagePath() {
+  return window.location.pathname.replace(/(\/t\/(?:[^/]+\/)?\d+)\/\d+$/, "$1");
+}
+
 function setupBackdrop() {
   let name = setting("background_scene", "starfield");
   if (name === "random") {
-    name = SCENES_3D[Math.floor(Math.random() * SCENES_3D.length)];
+    name = nextScene();
   }
   if (!SCENES_3D.includes(name)) {
     return;
@@ -628,16 +664,58 @@ function setupBackdrop() {
       if (reducedMotion()) {
         // a still picture, a few seconds into the scene
         backdropFx.step(2);
+        backdropStill = backdropFx;
         backdropFx = null;
       } else if (!hyperspaceOn) {
         backdropFx.play();
       }
+      backdropEl = el;
+      backdropSince = performance.now();
       requestAnimationFrame(() => {
         el.classList.add("visible");
         document.body.classList.add("star-wars-backdrop");
       });
     })
     .catch(fxProblem);
+}
+
+// Called on every page change
+function rotateBackdrop() {
+  const path = pagePath();
+  const moved = path !== backdropPath;
+  backdropPath = path;
+
+  const minutes = Number(setting("random_scene_minutes", 5));
+  if (
+    !moved ||
+    !backdropEl ||
+    backdropChanging ||
+    setting("background_scene", "starfield") !== "random" ||
+    !(minutes > 0) ||
+    performance.now() - backdropSince < minutes * 60000
+  ) {
+    return;
+  }
+
+  backdropChanging = true;
+  backdropEl.classList.remove("visible");
+  setTimeout(() => {
+    try {
+      (backdropFx || backdropStill).show(nextScene());
+      backdropStill?.step(2);
+      backdropEl.classList.add("visible");
+    } catch (error) {
+      // go back to the 2D starfield
+      (backdropFx || backdropStill).destroy();
+      backdropFx = backdropStill = null;
+      backdropEl.remove();
+      backdropEl = null;
+      document.body.classList.remove("star-wars-backdrop");
+      fxProblem(error);
+    }
+    backdropSince = performance.now();
+    backdropChanging = false;
+  }, FADE);
 }
 
 // ---------------------------------------------------------------------------
@@ -1119,5 +1197,6 @@ export default apiInitializer((api) => {
     }
 
     sceneTransition();
+    rotateBackdrop();
   });
 });

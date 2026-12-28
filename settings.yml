@@ -49,7 +49,14 @@ background_scene:
     - suns
     - duel
     - random
-  description: "The background behind every page: the 2D starfield, or a 3D scene. station = battle station, trench = trench run, suns = twin sunset, duel = lightsaber duel, random = a different scene each visit"
+  description: "The background behind every page: the 2D starfield, or a 3D scene. station = battle station, trench = trench run, suns = twin sunset, duel = lightsaber duel, random = a different scene each time the forum loads, changing as visitors browse"
+
+random_scene_minutes:
+  type: integer
+  default: 5
+  min: 0
+  max: 1440
+  description: "With the random background, how many minutes a scene stays before the next page a visitor opens brings a new one. 0 = change only when the forum is reloaded"
 
 background_scene_action:
   default: true
