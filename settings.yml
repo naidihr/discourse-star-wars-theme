@@ -33,3 +33,31 @@ privacy_terms_transitions:
 random_transitions:
   default: true
   description: "Play a random film-style scene transition (wipes, iris or clock wipe) when visitors open topic lists, categories and tags"
+
+
+hyperspace_3d:
+  default: false
+  description: "Use the 3D jump to lightspeed for the Hyperspace button and the end of the crawl. Browsers without WebGL keep the 2D version"
+
+background_scene:
+  type: enum
+  default: starfield
+  choices:
+    - starfield
+    - station
+    - trench
+    - suns
+    - duel
+    - random
+  description: "The background behind every page: the 2D starfield, or a 3D scene. station = battle station, trench = trench run, suns = twin sunset, duel = lightsaber duel, random = a different scene each visit"
+
+background_scene_action:
+  default: true
+  description: "Let the 3D background act by itself: the station fires, the suns set, the duel goes on. When off it moves gently"
+
+background_scene_brightness:
+  type: integer
+  default: 45
+  min: 10
+  max: 100
+  description: "Brightness of the 3D background, as a percentage. Lower is easier to read over"

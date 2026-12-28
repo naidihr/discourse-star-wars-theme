@@ -158,6 +158,44 @@ div.parallax .crawl-text {
     pointer-events: none;
 }
 
+// 3D scenes (three.js), faded in over the starfield
+canvas.star-wars-fx {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.8s;
+
+    &.visible {
+        opacity: 1;
+    }
+}
+
+canvas.star-wars-fx-backdrop.visible {
+    opacity: var(--star-wars-fx-opacity, 0.45);
+}
+
+// The 2D starfield gives way to a 3D background, and comes back for the
+// crawl and the jump to hyperspace
+body.star-wars-backdrop canvas.lightspeed {
+    opacity: 0;
+    transition: opacity 0.8s;
+}
+
+body.star-wars-crawling,
+body.star-wars-jumping {
+    canvas.lightspeed {
+        opacity: 1;
+    }
+
+    canvas.star-wars-fx-backdrop.visible {
+        opacity: 0;
+    }
+}
+
 div.starwars {
     display: none;
     position: fixed;

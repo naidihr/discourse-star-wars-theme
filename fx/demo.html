@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Star Wars theme scenes</title>
+<meta name="claude:search" content="Five full-screen three.js animations for a Star Wars forum theme: a jump to hyperspace, a battle station firing, a trench run, a twin sunset and a lightsaber duel. Pick a scene, trigger its action, or pause it. Dark, cinematic, fan-made 3D gallery.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#000;color:#f2f2ee;font:16px/1.4 "News Cycle","News Gothic MT","Franklin Gothic Medium","Arial Narrow",sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+main{position:fixed;inset:auto 0 0;padding:72px max(16px,3vw) 18px;background:linear-gradient(transparent,rgba(0,0,0,.78) 55%)}
+.top{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:12px;flex-wrap:wrap}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:0;color:#ffe81f}
+.go{display:flex;gap:8px}
+button{font:inherit;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid #ffffff59;background:#000a;color:inherit;cursor:pointer}
+button:hover{border-color:#fff}
+button:focus-visible{outline:3px solid #ffe81f;outline-offset:2px}
+#act{background:#ffe81f;border-color:#ffe81f;color:#000;font-weight:700}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+nav [aria-pressed=true]{background:#f2f2ee;color:#000;border-color:#f2f2ee}
+@media(max-width:520px){button{padding:0 13px;font-size:15px}}
+#sorry{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+#sorry[hidden]{display:none}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="3D scene"></canvas>
+<p id="sorry" hidden>These scenes need WebGL, which this browser has switched off.</p>
+<main>
+  <div class="top">
+    <h1 id="name">Hyperspace</h1>
+    <div class="go"><button id="act">Jump to lightspeed</button><button id="pause">Pause</button></div>
+  </div>
+  <nav id="list" aria-label="Scenes"></nav>
+</main>
+<script src="../assets/star-wars-fx.js"></script>
+<script>
+{
+  const names = { hyperspace: "Hyperspace", station: "Battle station", trench: "Trench run", suns: "Twin suns", duel: "Lightsaber duel" };
+  const $ = (id) => document.getElementById(id);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let fx;
+  const label = () => ($("pause").textContent = fx.playing ? "Pause" : "Play");
+  const pick = (key) => {
+    fx.show(key);
+    if (!fx.playing) fx.step(2);
+    $("name").textContent = names[key];
+    $("act").textContent = fx.label;
+    for (const b of $("list").children) b.setAttribute("aria-pressed", b.dataset.key === key);
+  };
+  const fromHash = () => (names[location.hash.slice(1)] ? location.hash.slice(1) : "station");
+  try {
+    fx = StarWarsFX.create($("view"), { scene: fromHash() });
+    for (const key in names) {
+      const b = document.createElement("button");
+      b.textContent = names[key];
+      b.dataset.key = key;
+      b.onclick = () => (fromHash() === key && location.hash ? pick(key) : (location.hash = key));
+      $("list").append(b);
+    }
+    addEventListener("hashchange", () => pick(fromHash()));
+    $("act").onclick = () => { fx.play(); fx.action(); label(); };
+    $("pause").onclick = () => { fx.playing ? fx.pause() : fx.play(); label(); };
+    if (!still) fx.play();
+    pick(fromHash());
+    label();
+  } catch (e) {
+    console.error(e);
+    $("sorry").hidden = false;
+    document.querySelector("main").hidden = true;
+  }
+}
+</script>
+</body>
+</html>
