@@ -221,7 +221,7 @@ export default function trench({ scene, camera, autoplay }) {
 
       // turbolasers from the walls and rim
       green -= dt;
-      if (green < 0) {
+      if (autoplay && green < 0) {
         green = rand(0.18, 0.75);
         const s = Math.random() < 0.5 ? -1 : 1;
         p.set(s * rand(W * 0.7, W), rand(7, H + 1), -170);

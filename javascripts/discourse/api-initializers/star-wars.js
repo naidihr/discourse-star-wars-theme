@@ -303,6 +303,10 @@ function setHyperspace(on) {
   } else {
     stopJump();
   }
+  if (!on && !jumpFx) {
+    // the background may have loaded, and held still, during the jump
+    backdropFx?.play();
+  }
   if (hyperspaceButton) {
     hyperspaceButton.classList.toggle("active", on);
     hyperspaceButton.setAttribute("aria-pressed", String(on));

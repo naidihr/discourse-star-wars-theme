@@ -2,12 +2,23 @@ import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import duel from "./scenes/duel.js";
 import hyperspace from "./scenes/hyperspace.js";
 import station from "./scenes/station.js";
 import suns from "./scenes/suns.js";
 import trench from "./scenes/trench.js";
+
+// A stray highlight can overflow to infinity, and the glow would then spread
+// it into a white flash across the screen. Cap every pixel first.
+const LIMIT = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+    float cap(float x){ return x>0.?min(x,8.):0.; } // also turns NaN into 0
+    void main(){ vec4 c=texture2D(tDiffuse,vUv); gl_FragColor=vec4(cap(c.r),cap(c.g),cap(c.b),1.); }`,
+};
 
 const SCENES = { hyperspace, station, trench, suns, duel };
 
@@ -31,6 +42,8 @@ function create(canvas, options = {}) {
   const renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.5, 0.5, 0.8);
   composer.addPass(renderPass);
+  const limit = new ShaderPass(LIMIT);
+  composer.addPass(limit);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
@@ -179,6 +192,7 @@ function create(canvas, options = {}) {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("pointermove", onMove);
       clear();
+      limit.dispose();
       bloom.dispose();
       composer.dispose();
       renderer.dispose();

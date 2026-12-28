@@ -185,6 +185,7 @@ export default function duel({ scene, camera, autoplay }) {
   let clock = -1.9; // the blades ignite first
   let hold = 0.35;
   let landed = false;
+  let resting = !autoplay; // on guard until told to strike
   let hit = 0;
   let round = 0;
   let lit = 0;
@@ -201,20 +202,24 @@ export default function duel({ scene, camera, autoplay }) {
     bloom: [0.55, 0.45, 0.22],
     action() {
       // cut short the hold or the guard, and swing now
-      if (landed || clock < 0) {
+      if (resting || landed || clock < 0) {
         this.nextBlow();
       }
       clock = Math.max(clock, WIND * 0.55);
     },
-    nextBlow() {
+    holdPose() {
       pose.forEach((p, i) => {
         from[i].p.copy(p.p);
         from[i].a = p.a;
         from[i].z = p.z;
       });
-      blow = (blow + 1 + ((Math.random() * (BLOWS.length - 1)) | 0)) % BLOWS.length;
       clock = 0;
       landed = false;
+    },
+    nextBlow() {
+      this.holdPose();
+      resting = false;
+      blow = (blow + 1 + ((Math.random() * (BLOWS.length - 1)) | 0)) % BLOWS.length;
     },
     update(dt, t, pointer, aspect) {
       // slow motion for an instant after each impact
@@ -230,7 +235,13 @@ export default function duel({ scene, camera, autoplay }) {
         target.fromArray(b.c).addScaledVector(dir, -REACH[i]);
         windup.copy(target).add(A.set(s * 0.55, 0.28, 0.12 * s));
         const p = pose[i];
-        if (clock < WIND) {
+        if (resting) {
+          const k = smooth(0, 1.4, clock);
+          windup.set(s * 1.75, 1.1 + Math.sin(t * 0.9 + i * 2) * 0.05, 0);
+          p.p.lerpVectors(from[i].p, windup, k);
+          p.a = lerp(from[i].a, 0.2 + Math.sin(t * 0.6 + i * 1.7) * 0.08, k);
+          p.z = lerp(from[i].z, Math.sin(t * 0.5 + i) * 0.08, k);
+        } else if (clock < WIND) {
           const k = smooth(0, WIND, Math.max(clock, 0));
           p.p.lerpVectors(from[i].p, windup, k);
           p.a = lerp(from[i].a, b.w[i], k);
@@ -268,7 +279,7 @@ export default function duel({ scene, camera, autoplay }) {
         lights[i].copy(p.p).addScaledVector(dir, 1.4);
       }
 
-      if (!landed && clock >= WIND + STRIKE) {
+      if (!resting && !landed && clock >= WIND + STRIKE) {
         landed = true;
         hit = 1;
         hold = rand(0.25, 1.1);
@@ -277,10 +288,12 @@ export default function duel({ scene, camera, autoplay }) {
         s.fire({ speed: 5.5, life: 1.3, a: hot(0xffe0a8, 1.4), b: hot(0xff7a20, 1), bias: new THREE.Vector3(0, 1, 0.8) });
         flash.position.fromArray(b.c);
       }
-      if (landed && clock > WIND + STRIKE + hold && (autoplay || hit === 0)) {
-        this.nextBlow();
-        if (!autoplay) {
-          clock = -rand(1.5, 4);
+      if (landed && clock > WIND + STRIKE + hold) {
+        if (autoplay) {
+          this.nextBlow();
+        } else {
+          this.holdPose();
+          resting = true;
         }
       }
       sparks.forEach((s) => s.step(dt));
