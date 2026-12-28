@@ -8,6 +8,7 @@ import { apiInitializer } from "discourse/lib/api";
  * - Iris wipe on the Privacy page, linear wipe on the Terms page
  * - A random film-style transition on topic lists, categories and tags
  * - Starfield background with a Hyperspace button
+ * - Optional 3D scenes (three.js), built from the fx folder
  *
  * Rewritten in plain JavaScript (no jQuery) for current Discourse, which no
  * longer runs <script type="text/discourse-plugin"> blocks.
@@ -294,7 +295,10 @@ let hyperspaceOn = false;
 
 function setHyperspace(on) {
   hyperspaceOn = on;
-  if (on) {
+  document.body.classList.toggle("star-wars-jumping", on);
+  if (use3dHyperspace()) {
+    setHyperspace3d(on);
+  } else if (on) {
     startJump();
   } else {
     stopJump();
@@ -486,6 +490,150 @@ function setupStarfield() {
   }
 
   refresh();
+}
+
+// ---------------------------------------------------------------------------
+// 3D scenes (three.js). The library is only downloaded when a 3D setting is
+// on, and the 2D starfield stays in charge if it can't be loaded or the
+// browser has no WebGL.
+// ---------------------------------------------------------------------------
+
+const SCENES_3D = ["station", "trench", "suns", "duel"];
+
+let fxLoading = null;
+let fxFailed = false;
+let jumpFx = null;
+let jumpTimer = null;
+let backdropFx = null;
+
+function reducedMotion() {
+  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+}
+
+function use3dHyperspace() {
+  return setting("hyperspace_3d", false) && !fxFailed && !reducedMotion();
+}
+
+function loadFx() {
+  if (!fxLoading) {
+    fxLoading = new Promise((resolve, reject) => {
+      const src =
+        settings.theme_uploads_local?.starWarsFx ||
+        settings.theme_uploads?.starWarsFx;
+      if (!src) {
+        reject(new Error("star-wars-fx.js is missing from the theme"));
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = src;
+      script.onload = () =>
+        window.StarWarsFX
+          ? resolve(window.StarWarsFX)
+          : reject(new Error("star-wars-fx.js did not start"));
+      script.onerror = () => reject(new Error("star-wars-fx.js did not load"));
+      document.head.appendChild(script);
+    });
+  }
+  return fxLoading;
+}
+
+function fxCanvas(className) {
+  const el = document.createElement("canvas");
+  el.className = `star-wars-fx ${className}`;
+  el.setAttribute("aria-hidden", "true");
+  // above the starfield, below the crawl and the page
+  canvas.parentNode.insertBefore(el, document.querySelector("div.starwars"));
+  return el;
+}
+
+function fxProblem(error) {
+  fxFailed = true;
+  // eslint-disable-next-line no-console
+  console.warn("Star Wars theme: 3D scenes are off.", error);
+}
+
+function setHyperspace3d(on) {
+  clearTimeout(jumpTimer);
+  if (!on) {
+    if (jumpFx) {
+      jumpFx.fx.setJump(false);
+      jumpFx.el.classList.remove("visible");
+      // free the graphics card once it has faded out
+      jumpTimer = setTimeout(() => {
+        jumpFx?.fx.destroy();
+        jumpFx?.el.remove();
+        jumpFx = null;
+        backdropFx?.play();
+      }, 1200);
+    }
+    return;
+  }
+  loadFx()
+    .then((StarWarsFX) => {
+      if (!hyperspaceOn) {
+        return; // switched off again while loading
+      }
+      if (!jumpFx) {
+        const el = fxCanvas("star-wars-fx-jump");
+        try {
+          jumpFx = {
+            el,
+            fx: StarWarsFX.create(el, { scene: "hyperspace", autoplay: false }),
+          };
+        } catch (error) {
+          el.remove();
+          throw error;
+        }
+      }
+      jumpFx.fx.setJump(true);
+      jumpFx.fx.play();
+      backdropFx?.pause();
+      requestAnimationFrame(() => jumpFx?.el.classList.add("visible"));
+    })
+    .catch((error) => {
+      fxProblem(error);
+      if (hyperspaceOn) {
+        startJump(); // carry on with the 2D version
+      }
+    });
+}
+
+function setupBackdrop() {
+  let name = setting("background_scene", "starfield");
+  if (name === "random") {
+    name = SCENES_3D[Math.floor(Math.random() * SCENES_3D.length)];
+  }
+  if (!SCENES_3D.includes(name)) {
+    return;
+  }
+  loadFx()
+    .then((StarWarsFX) => {
+      const el = fxCanvas("star-wars-fx-backdrop");
+      try {
+        backdropFx = StarWarsFX.create(el, {
+          scene: name,
+          autoplay: setting("background_scene_action", true),
+          maxPixelRatio: 1.25,
+        });
+      } catch (error) {
+        el.remove();
+        throw error;
+      }
+      const dim = Number(setting("background_scene_brightness", 45));
+      el.style.setProperty("--star-wars-fx-opacity", dim / 100);
+      if (reducedMotion()) {
+        // a still picture, a few seconds into the scene
+        backdropFx.step(2);
+        backdropFx = null;
+      } else if (!hyperspaceOn) {
+        backdropFx.play();
+      }
+      requestAnimationFrame(() => {
+        el.classList.add("visible");
+        document.body.classList.add("star-wars-backdrop");
+      });
+    })
+    .catch(fxProblem);
 }
 
 // ---------------------------------------------------------------------------
@@ -944,6 +1092,7 @@ function sceneTransition() {
 
 export default apiInitializer((api) => {
   setupStarfield();
+  setupBackdrop();
 
   api.onPageChange(() => {
     pageVisit++;

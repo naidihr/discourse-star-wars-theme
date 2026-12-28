@@ -1,0 +1,9 @@
+{
+  "name": "star-wars-fx",
+  "private": true,
+  "description": "Three.js scenes for the Star Wars Discourse theme. `npm run build` writes ../assets/star-wars-fx.js",
+  "scripts": {
+    "build": "esbuild src/index.js --bundle --minify --format=iife --target=es2020 --legal-comments=inline --outfile=../assets/star-wars-fx.js"
+  },
+  "devDependencies": { "esbuild": "^0.25.0", "three": "0.187.0" }
+}
